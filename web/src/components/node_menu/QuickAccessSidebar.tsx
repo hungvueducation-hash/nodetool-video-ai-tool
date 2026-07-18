@@ -37,7 +37,12 @@ const QuickAccessSidebar = memo<QuickAccessSidebarProps>(
               ariaLabel={label}
               className={activeCategory === cat.id ? "active" : ""}
               onClick={() => onCategoryClick(cat.id)}
-              icon={cat.icon}
+              icon={
+                <>
+                  {cat.icon}
+                  <span className="rail-item-label">{label}</span>
+                </>
+              }
             />
           </Tooltip>
         );

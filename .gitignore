@@ -74,9 +74,13 @@ web/public/e2e-suite/
 .DS_Store
 
 .env
+.env.local
 cert.pem
 key.pem
 .aider*
+dev.log
+nodetool-debug/
+/unigrow_review_*.mp4
 
 # Dev
 .codegen-cache/

@@ -1478,6 +1478,16 @@ export class NodeActor {
     result?: Record<string, unknown>,
     error?: string
   ): void {
+    // `_executionContext` is one shared instance for the whole workflow run
+    // (every actor holds the same reference), so a cost set by this node's
+    // `process()` must be consumed (read + cleared) in the same tick it's
+    // emitted here — otherwise it lingers on the shared context and gets
+    // picked up a second time by whichever downstream actor happens to emit
+    // its own "completed" status next, double-counting the same charge.
+    const providerCost = this._executionContext?.getProviderCost?.() ?? null;
+    if (providerCost !== null) {
+      this._executionContext?.clearProviderCost?.();
+    }
     this._emitMessage({
       type: "node_update",
       node_id: this.node.id,
@@ -1490,7 +1500,7 @@ export class NodeActor {
         this.node.properties && typeof this.node.properties === "object"
           ? (this.node.properties as Record<string, unknown>)
           : null,
-      provider_cost: this._executionContext?.getProviderCost?.() ?? null
+      provider_cost: providerCost
     });
   }
 

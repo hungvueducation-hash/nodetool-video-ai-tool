@@ -48,6 +48,22 @@ function extFromUri(uri: string | undefined): string | undefined {
 }
 
 /**
+ * Resolve the true media kind from a downloaded file's mime type, falling
+ * back to the ComfyUI history bucket it was reported under. Needed because
+ * ComfyUI's video-saving nodes (e.g. `SaveVideo`) report their file under
+ * the "images" bucket alongside real still images.
+ */
+function mimeToKind(
+  mimeType: string,
+  bucket: "image" | "audio" | "video"
+): "image" | "audio" | "video" {
+  if (mimeType.startsWith("video/")) return "video";
+  if (mimeType.startsWith("audio/")) return "audio";
+  if (mimeType.startsWith("image/")) return "image";
+  return bucket;
+}
+
+/**
  * Run a ComfyUI workflow on any ComfyUI server, with typed inputs/outputs
  * derived from the workflow.
  *
@@ -298,9 +314,14 @@ export class ComfyWorkflowNode extends BaseNode {
         ["audio", outs.audio ?? []],
         ["video", outs.video ?? []]
       ];
-      for (const [kind, files] of groups) {
+      for (const [bucket, files] of groups) {
         for (const file of files) {
           fileCount += 1;
+          // ComfyUI reports animated outputs (e.g. SaveVideo) under the
+          // "images" history bucket alongside real still images, so the
+          // bucket name alone doesn't tell us the true media kind — trust
+          // the file's own (extension-derived) mime type instead.
+          const kind = mimeToKind(file.mimeType, bucket);
           queue.push({ [`${cnId}:${kind}`]: this.fileToRef(kind, file) });
         }
       }

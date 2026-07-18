@@ -4,6 +4,7 @@ import type {
   StreamingOutputs
 } from "@nodetool-ai/node-sdk";
 import type { ProcessingContext } from "@nodetool-ai/runtime";
+import { calculateImageCost } from "@nodetool-ai/runtime";
 import { tagAsServer } from "@nodetool-ai/nodes-utils";
 
 const OPENAI_API_BASE = "https://api.openai.com/v1";
@@ -275,7 +276,7 @@ export class CreateImageNode extends BaseNode {
   })
   declare quality: any;
 
-  async process(): Promise<Record<string, unknown>> {
+  async process(context?: ProcessingContext): Promise<Record<string, unknown>> {
     const apiKey = getApiKey(this._secrets);
     const prompt = String(this.prompt ?? "");
     if (!prompt) throw new Error("Prompt cannot be empty");
@@ -307,6 +308,12 @@ export class CreateImageNode extends BaseNode {
 
     const item = data.data?.[0];
     if (!item) throw new Error("No image data in response");
+    context?.setProviderCost?.(
+      "openai",
+      calculateImageCost(model, 1, quality),
+      "USD",
+      { model, billing_unit: "image", quantity: 1 }
+    );
     if (item.b64_json) {
       return { output: imageRefFromB64(item.b64_json) };
     } else if (item.url) {
@@ -397,7 +404,7 @@ export class EditImageNode extends BaseNode {
   })
   declare quality: any;
 
-  async process(): Promise<Record<string, unknown>> {
+  async process(context?: ProcessingContext): Promise<Record<string, unknown>> {
     const apiKey = getApiKey(this._secrets);
     const prompt = String(this.prompt ?? "");
     if (!prompt) throw new Error("Edit prompt cannot be empty");
@@ -445,6 +452,12 @@ export class EditImageNode extends BaseNode {
 
     const item = data.data?.[0];
     if (!item) throw new Error("No image data in response");
+    context?.setProviderCost?.(
+      "openai",
+      calculateImageCost(model, 1, quality),
+      "USD",
+      { model, billing_unit: "image", quantity: 1 }
+    );
     if (item.b64_json) {
       return { output: imageRefFromB64(item.b64_json) };
     } else if (item.url) {
@@ -553,6 +566,16 @@ function audioRefFromB64(b64: string, contentType: string): Record<string, unkno
 
 /** Convert an image/audio ref object to a Blob for multipart upload. */
 async function refToBlob(ref: Record<string, unknown>): Promise<Blob> {
+  // gpt-image-1 rejects an unset/octet-stream mimetype, so the ref's own
+  // content_type must carry through onto the Blob (checking both the
+  // top-level field and a nested `metadata.content_type`, since both shapes
+  // show up in practice).
+  const metadata = ref.metadata as Record<string, unknown> | undefined;
+  const contentType =
+    (ref.content_type as string | undefined) ??
+    (metadata?.content_type as string | undefined) ??
+    "image/png";
+
   if (ref.data && typeof ref.data === "string") {
     const dataStr = ref.data as string;
     // Handle data: URI
@@ -560,11 +583,11 @@ async function refToBlob(ref: Record<string, unknown>): Promise<Blob> {
       const commaIdx = dataStr.indexOf(",");
       const b64 = dataStr.slice(commaIdx + 1);
       const buf = Buffer.from(b64, "base64");
-      return new Blob([buf]);
+      return new Blob([buf], { type: contentType });
     }
     // Assume raw base64
     const buf = Buffer.from(dataStr, "base64");
-    return new Blob([buf]);
+    return new Blob([buf], { type: contentType });
   }
   if (ref.uri && typeof ref.uri === "string") {
     const r = await fetch(ref.uri as string);

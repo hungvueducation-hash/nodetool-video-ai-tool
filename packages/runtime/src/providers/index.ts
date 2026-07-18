@@ -5,7 +5,8 @@ export {
   calculateEmbeddingCost,
   calculateSpeechCost,
   calculateWhisperCost,
-  calculateImageCost
+  calculateImageCost,
+  calculateVideoCost
 } from "./cost-calculator.js";
 export type { PricingTier, UsageInfo } from "./cost-calculator.js";
 export { OLLAMA_DEFAULT_URL, LMSTUDIO_DEFAULT_URL } from "./defaults.js";

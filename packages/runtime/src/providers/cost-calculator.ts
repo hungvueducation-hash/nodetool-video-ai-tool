@@ -83,7 +83,13 @@ export const PRICING_TIERS: Record<string, PricingTier> = {
   meshy3TurboImageTier: { costType: CostType.TASK_BASED, perTask: 0.21 },
   rodinGen1Tier: { costType: CostType.TASK_BASED, perTask: 0.8 },
   rodinGen1TurboTier: { costType: CostType.TASK_BASED, perTask: 0.5 },
-  rodinSketchTier: { costType: CostType.TASK_BASED, perTask: 0.3 }
+  rodinSketchTier: { costType: CostType.TASK_BASED, perTask: 0.3 },
+
+  // OpenAI Sora video — per second, published API list prices (verify on
+  // each pricing change): https://openai.com/api/pricing
+  soraStandardTier: { costType: CostType.VIDEO_BASED, perSecondVideo: 0.1 },
+  soraProStandardTier: { costType: CostType.VIDEO_BASED, perSecondVideo: 0.3 },
+  soraProHighResTier: { costType: CostType.VIDEO_BASED, perSecondVideo: 0.5 }
 };
 
 /**
@@ -387,4 +393,34 @@ export function calculateImageCost(
 
   const usage: UsageInfo = { imageCount };
   return CostCalculator.calculate(modelId, usage, provider);
+}
+
+/**
+ * Calculate OpenAI Sora video generation cost in USD.
+ * Returns 0 for non-Sora models — callers should skip emitting a cost in
+ * that case rather than reporting a false zero as a known price.
+ */
+export function calculateVideoCost(
+  modelId: string,
+  videoSeconds: number,
+  resolution?: string
+): number {
+  const id = modelId.toLowerCase();
+  if (!id.startsWith("sora")) return 0;
+
+  const isPro = id.includes("pro");
+  const isHighRes =
+    resolution != null &&
+    (resolution.includes("1792") || resolution.includes("1024x1792"));
+
+  const tierKey = !isPro
+    ? "soraStandardTier"
+    : isHighRes
+      ? "soraProHighResTier"
+      : "soraProStandardTier";
+
+  const tier = PRICING_TIERS[tierKey];
+  // Stryker disable next-line ConditionalExpression: tierKey always resolves to one of the three sora* keys above.
+  if (!tier) return 0;
+  return CostCalculator["_calculateForTier"](tier, { videoSeconds });
 }

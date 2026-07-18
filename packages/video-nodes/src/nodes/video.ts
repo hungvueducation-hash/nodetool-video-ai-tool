@@ -3,7 +3,7 @@ import type { InputMode, OutputCorrelation } from "@nodetool-ai/protocol";
 import { isRawRgbaImage } from "@nodetool-ai/protocol";
 import type { VideoRef, StreamingInputs, StreamingOutputs } from "@nodetool-ai/node-sdk";
 import type { ProcessingContext } from "@nodetool-ai/runtime";
-import { loadMediaRefBytes, mapPromptAssetsToInputs } from "@nodetool-ai/runtime";
+import { loadMediaRefBytes, mapPromptAssetsToInputs, calculateVideoCost } from "@nodetool-ai/runtime";
 import { execFile as execFileCb } from "node:child_process";
 import { promises as fs } from "node:fs";
 import os from "node:os";
@@ -486,6 +486,15 @@ export class TextToVideoNode extends BaseNode {
         timeout_seconds: Number(this.timeout_seconds ?? 0) || undefined
       }
     })) as Uint8Array;
+    if (providerId === "openai") {
+      const seconds = Number(this.duration ?? 0) || 4;
+      context?.setProviderCost?.(
+        "openai",
+        calculateVideoCost(modelId, seconds, String(this.resolution ?? "")),
+        "USD",
+        { model: modelId, billing_unit: "second", quantity: seconds }
+      );
+    }
     return { output: videoRef(output) };
   }
 }
@@ -628,6 +637,15 @@ export class ImageToVideoNode extends BaseNode {
         timeout_seconds: Number(this.timeout_seconds ?? 0) || undefined
       }
     })) as Uint8Array;
+    if (providerId === "openai") {
+      const seconds = Number(this.duration ?? 0) || 4;
+      context?.setProviderCost?.(
+        "openai",
+        calculateVideoCost(modelId, seconds, String(this.resolution ?? "")),
+        "USD",
+        { model: modelId, billing_unit: "second", quantity: seconds }
+      );
+    }
     return { output: videoRef(output) };
   }
 }

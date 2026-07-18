@@ -915,8 +915,21 @@ const MediaChatComposer: React.FC<MediaChatComposerProps> = ({
               <PermissionSelector />
               {onMemoryToggle && (
                 <MediaControlChip
-                  icon={<PsychologyOutlinedIcon fontSize="small" />}
-                  title={memoryEnabled ? "Memory: on" : "Memory: off"}
+                  icon={
+                    <PsychologyOutlinedIcon
+                      fontSize="small"
+                      sx={{
+                        color: memoryEnabled
+                          ? "var(--palette-primary-main)"
+                          : "var(--palette-grey-500)"
+                      }}
+                    />
+                  }
+                  title={
+                    memoryEnabled
+                      ? "Memory on — remembers earlier messages in this chat"
+                      : "Memory off — each message starts fresh"
+                  }
                   active={!!memoryEnabled}
                   showChevron={false}
                   onClick={() => onMemoryToggle(!memoryEnabled)}

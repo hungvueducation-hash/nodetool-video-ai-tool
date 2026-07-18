@@ -9,7 +9,7 @@ import { ToolbarIconButton, FlexColumn, Box, Z_INDEX, SPACING, getSpacingPx } fr
 import { useResizePanel } from "../../hooks/handlers/useResizePanel";
 import { BORDER_RADIUS } from "../ui_primitives";
 import isEqual from "../../utils/isEqual";
-import { memo, useCallback, useEffect, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import AssetGrid from "../assets/AssetGrid";
 import {
@@ -45,6 +45,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   TOOLTIP_ENTER_DELAY,
   TOOLBAR_WIDTH,
+  TOOLBAR_WIDTH_EXPANDED,
   PANEL_RESIZE_HANDLE_WIDTH,
   LEFT_PANEL_MIN_DRAWER_WIDTH
 } from "../../config/constants";
@@ -94,8 +95,6 @@ const styles = (
     // bar inset to its right. Legacy layouts have no var and keep their offset.
     top: `var(--workspace-rail-top, ${headerHeight}px)`,
     height: `calc(100vh - var(--workspace-rail-top, ${headerHeight}px))`,
-    display: "flex",
-    flexDirection: "row",
     zIndex: theme.zIndex.appBar,
     // The container is a full-height positioning shell. Its transparent box
     // overlaps the tab bar's empty strip above the drawer (the drawer's 40px
@@ -104,6 +103,9 @@ const styles = (
 
     ".drawer-content": {
       pointerEvents: "auto",
+      position: "absolute",
+      left: `${TOOLBAR_WIDTH}px`,
+      top: 0,
       marginTop: getSpacingPx(10), // 40px
       height: "calc(100% - 40px)",
       backgroundColor: theme.vars.palette.background.default,
@@ -111,7 +113,15 @@ const styles = (
       boxShadow: "4px 0 8px rgba(0, 0, 0, 0.05)",
       overflow: "hidden",
       display: "flex",
-      flexDirection: "column"
+      flexDirection: "column",
+      zIndex: 1,
+      transition: `left ${MOTION.normal}`,
+
+      // Pushed clear of the rail while it's hover-expanded, so the expanded
+      // rail never overlays (and hides) the drawer's own content.
+      "&.rail-expanded": {
+        left: `${TOOLBAR_WIDTH_EXPANDED}px`
+      }
     },
 
     ".panel-resize-handle": {
@@ -139,9 +149,17 @@ const styles = (
       }
     },
 
+    // Sits at a fixed width in normal state; on hover it grows to reveal each
+    // item's label. It's absolutely positioned (not a flex sibling) so the
+    // growth overlays the drawer instead of pushing it and causing reflow.
     ".vertical-toolbar": {
       pointerEvents: "auto",
+      position: "absolute",
+      left: 0,
+      top: 0,
+      height: "100%",
       width: `${TOOLBAR_WIDTH}px`,
+      overflow: "hidden",
       flexShrink: 0,
       display: "flex",
       flexDirection: "column",
@@ -150,6 +168,13 @@ const styles = (
       borderRight: `1px solid ${theme.vars.palette.divider}`,
       paddingTop: getSpacingPx(SPACING.lg), // was 10px
       paddingBottom: getSpacingPx(SPACING.lg), // was 10px
+      transition: `width ${MOTION.normal}`,
+      zIndex: 2,
+
+      "&.expanded": {
+        width: `${TOOLBAR_WIDTH_EXPANDED}px`,
+        boxShadow: "4px 0 12px rgba(0, 0, 0, 0.12)"
+      },
 
       "& .toolbar-divider": {
         height: "1px",
@@ -158,6 +183,10 @@ const styles = (
       },
 
       "& .MuiIconButton-root, .MuiButton-root": {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-start",
+        width: "100%",
         padding: `${theme.spacing(1)}`,
         margin: `0 ${theme.spacing(0.75)}`,
         borderRadius: BORDER_RADIUS.lg,
@@ -165,6 +194,7 @@ const styles = (
         transition: `${MOTION.background}, color ${MOTION.fast}`,
 
         "& svg": {
+          flexShrink: 0,
           fontSize: "var(--fontSizeBig)",
           color: theme.vars.palette.text.secondary,
           transition: `color ${MOTION.fast}`
@@ -188,6 +218,24 @@ const styles = (
           outline: `2px solid ${theme.vars.palette.primary.main}`,
           outlineOffset: "-2px"
         }
+      },
+
+      // Labels are always in the DOM but collapsed to zero width so they
+      // don't affect the compact layout — the rail's own :hover reveals them.
+      "& .rail-item-label": {
+        marginLeft: getSpacingPx(SPACING.sm),
+        overflow: "hidden",
+        maxWidth: 0,
+        opacity: 0,
+        whiteSpace: "nowrap",
+        fontSize: "var(--fontSizeSmall)",
+        color: theme.vars.palette.text.secondary,
+        transition: `max-width ${MOTION.normal}, opacity ${MOTION.fast}`
+      },
+
+      "&.expanded .rail-item-label": {
+        maxWidth: "140px",
+        opacity: 1
       }
     },
 
@@ -211,13 +259,17 @@ const VerticalToolbar = memo(function VerticalToolbar({
   onViewChange,
   handlePanelToggle,
   showAppMenu = false,
-  hiddenViews
+  hiddenViews,
+  onExpandedChange
 }: {
   activeView: string;
   onViewChange: (view: LeftPanelView) => void;
   handlePanelToggle: () => void;
   showAppMenu?: boolean;
   hiddenViews?: readonly LeftPanelView[];
+  /** Notifies the parent so it can push the drawer content out of the way
+   *  instead of letting the expanded rail overlay (and hide) it. */
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
   const panelVisible = usePanelStore((state) => state.panel.isVisible);
   const currentWorkflow = useWorkflowManager((state) =>
@@ -239,8 +291,24 @@ const VerticalToolbar = memo(function VerticalToolbar({
     [currentWorkflow]
   );
 
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  const handleMouseEnter = useCallback(() => {
+    setIsExpanded(true);
+    onExpandedChange?.(true);
+  }, [onExpandedChange]);
+
+  const handleMouseLeave = useCallback(() => {
+    setIsExpanded(false);
+    onExpandedChange?.(false);
+  }, [onExpandedChange]);
+
   return (
-    <div className="vertical-toolbar">
+    <div
+      className={`vertical-toolbar ${isExpanded ? "expanded" : ""}`}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       {showAppMenu && (
         <>
           <RailAppMenu />
@@ -767,6 +835,33 @@ const PanelLeft: React.FC = () => {
     }
   }, [activeView, isWorkflowEditActive, setActiveView]);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [railExpanded, setRailExpanded] = useState(false);
+
+  // Close the drawer when the user clicks anywhere outside it (rail clicks
+  // are already handled by the toggle logic above, and are inside this same
+  // container so they don't double-fire this). MUI portals (menus, popovers,
+  // dialogs) render outside the container in the DOM but were opened from
+  // within it, so clicks landing in one of those are treated as "inside" too.
+  useEffect(() => {
+    if (isMobile || !isVisible) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (containerRef.current?.contains(target)) return;
+      if (
+        target instanceof Element &&
+        target.closest(
+          '.MuiPopover-root, .MuiModal-root, .MuiMenu-root, .MuiDialog-root, [role="dialog"], [role="listbox"], [role="menu"]'
+        )
+      ) {
+        return;
+      }
+      setVisibility(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [isMobile, isVisible, setVisibility]);
+
   if (isMobile && isChatRoute) {
     return null;
   }
@@ -789,6 +884,7 @@ const PanelLeft: React.FC = () => {
 
   return (
     <div
+      ref={containerRef}
       css={styles(theme, hasHeader, false)}
       className={`panel-left-container ${
         displayActiveView === "nodes" ? "is-nodes" : ""
@@ -802,12 +898,15 @@ const PanelLeft: React.FC = () => {
           handlePanelToggle={handlePanelToggleClick}
           showAppMenu={isWorkspace || isChatRoute}
           hiddenViews={hiddenViews}
+          onExpandedChange={setRailExpanded}
         />
 
         {isVisible && (
           <div
             ref={panelRef}
-            className={`drawer-content ${isDragging ? "dragging" : ""}`}
+            className={`drawer-content ${isDragging ? "dragging" : ""} ${
+              railExpanded ? "rail-expanded" : ""
+            }`}
             role="region"
             aria-label="Left panel"
             style={{
