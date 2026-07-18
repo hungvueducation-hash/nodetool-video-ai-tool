@@ -416,7 +416,7 @@ Llama Server: ${systemInfo.llamaServerInstalled ? systemInfo.llamaServerVersion 
           }}
         >
           <a
-            href="https://github.com/nodetool-ai/nodetool"
+            href="https://github.com/hungvueducation-hash/nodetool-video-ai-tool"
             target="_blank"
             rel="noopener noreferrer"
             style={{

@@ -1204,7 +1204,7 @@ function SettingsPage() {
                         <a
                           target="_blank"
                           rel="noopener noreferrer"
-                          href="https://github.com/nodetool-ai/nodetool#using-the-workflow-api-"
+                          href="https://github.com/hungvueducation-hash/nodetool-video-ai-tool#using-the-workflow-api-"
                         >
                           API documentation on GitHub <br />
                         </a>

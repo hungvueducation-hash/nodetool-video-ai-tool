@@ -406,7 +406,7 @@ const PROVIDER_META: ProviderMeta[] = [
     name: "Server Auth Token",
     description: "Bearer token to secure NodeTool server endpoints.",
     section: "advanced",
-    docsUrl: "https://github.com/nodetool-ai/nodetool"
+    docsUrl: "https://github.com/hungvueducation-hash/nodetool-video-ai-tool"
   }
 ];
 
@@ -1340,7 +1340,7 @@ export const SecurityNotice = memo(function SecurityNotice() {
             endIcon={<OpenInNewIcon sx={{ fontSize: 12 }} />}
             onClick={() =>
               window.open(
-                "https://github.com/nodetool-ai/nodetool/blob/main/docs/security.md",
+                "https://github.com/hungvueducation-hash/nodetool-video-ai-tool/blob/main/docs/security.md",
                 "_blank",
                 "noopener,noreferrer"
               )

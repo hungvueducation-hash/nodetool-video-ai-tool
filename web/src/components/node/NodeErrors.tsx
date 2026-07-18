@@ -16,7 +16,7 @@ import { VERSION } from "../../config/constants";
 import { extractKieTaskId, KIE_LOGS_URL } from "../../utils/kieTaskId";
 
 const GITHUB_ISSUE_URL =
-  "https://github.com/nodetool-ai/nodetool/issues/new";
+  "https://github.com/hungvueducation-hash/nodetool-video-ai-tool/issues/new";
 
 const REPORT_LINES = 100;
 

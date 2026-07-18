@@ -110,7 +110,7 @@ describe("AboutMenu", () => {
       render(<AboutMenu />, { wrapper });
 
       const link = screen.getByText("GitHub Repository").closest("a");
-      expect(link).toHaveAttribute("href", "https://github.com/nodetool-ai/nodetool");
+      expect(link).toHaveAttribute("href", "https://github.com/hungvueducation-hash/nodetool-video-ai-tool");
       expect(link).toHaveAttribute("target", "_blank");
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
     });

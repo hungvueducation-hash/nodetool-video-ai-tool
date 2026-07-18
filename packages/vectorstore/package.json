@@ -37,12 +37,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nodetool-ai/nodetool.git",
+    "url": "https://github.com/hungvueducation-hash/nodetool-video-ai-tool.git",
     "directory": "packages/vectorstore"
   },
   "homepage": "https://nodetool.ai",
   "bugs": {
-    "url": "https://github.com/nodetool-ai/nodetool/issues"
+    "url": "https://github.com/hungvueducation-hash/nodetool-video-ai-tool/issues"
   },
   "publishConfig": {
     "access": "public"
